@@ -42,6 +42,8 @@ SMS_CASES = [
      "150.00", "expense", "MS KISAN SEWA KENDRASID1", "5672", "663918122382", "PNB", "2026-09-30"),
     ("VM-HDFCBK", "Txn Rs.10.00\nOn HDFC Bank Card 6222\nAt q677934627@ybl \nby UPI 664254091388\nOn 03-10\nNot You?\nCall 18002586161/SMS BLOCK CC 6222 to 7308080808",
      "10.00", "expense", "q677934627@ybl", "6222", "664254091388", "HDFC", "2026-10-03"),
+    ("AD-HSBCIN", "HSBC Credit Card xx4314 used at DTDC IN for INR 170.00 on 30/11/26. Avl limit INR 146091.18; due INR\n3908.82. Call\n+914065118002 to report fraud.",
+     "170.00", "expense", "DTDC IN", "4314", "", "HSBC", "2026-11-30"),
     # No template for this bank: generic heuristic, date falls back to the receive date.
     ("XY-RBLBNK", "Your a/c no. XX7777 is debited for Rs.99.00 on 29-09-2026 towards YOUTUBE. Ref 526712345685",
      "99.00", "expense", "YOUTUBE", "7777", "526712345685", "", "2026-09-29"),
