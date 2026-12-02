@@ -36,6 +36,7 @@ Built with Django, Django Ninja, HTMX and Tailwind, on SQLite. It's a single Doc
 - **[Features guide](docs/FEATURES.md)**: Ramble, SMS auto-capture, accounts, people, notifications, CSV import, backup & restore.
 - **[Languages & translating](docs/TRANSLATING.md)**: switching language, adding a new one.
 - **[Adding SMS templates](docs/SMS_TEMPLATES.md)**: teach Paisapeek a new bank's SMS format.
+- **[iPhone](docs/IOS.md)**: install to the Home Screen, SMS capture with Shortcuts, catch up from a Mac.
 - **[Android app](android/README.md)**: install, build, test with fake SMS, and publish a release.
 
 ## Develop
@@ -72,7 +73,7 @@ Adding a bank's SMS format or a new language? See [SMS_TEMPLATES.md](docs/SMS_TE
 - [x] **Android app**: reads bank SMS directly; a notification per SMS with Confirm / Review / Ignore; a native review inbox in Material 3 Expressive (suggests people as you type, Undo); the rest of the site runs inside the app; signed APKs built by GitHub Actions on every release
 - [x] Savings interest: rate and credit frequency per account; the scheduler estimates interest on daily balances on each credit date (to the Inbox, or auto-confirmed)
 - [x] Category detection from merchant names: keywords for every category (salon → Personal Care, tuition → Education…), matched inside UPI/card names, the rest of the SMS and manual entries; your rules and past choices still come first
-- [x] **iOS**: SMS capture through a Shortcuts automation ([guide](docs/FEATURES.md#auto-capture-from-sms-android)); iOS doesn't let apps read SMS
+- [x] **iOS**: SMS capture through a Shortcuts automation ([guide](docs/IOS.md)); iOS doesn't let apps read SMS
 
 **Next**
 - [ ] Rules engine + merchant memory ("always categorize X as Y"). SMS ingest should also guess categories, so most SMS notifications can be confirmed in one tap.

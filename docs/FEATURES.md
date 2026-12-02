@@ -66,9 +66,7 @@ Each bank SMS becomes a notification. Tap **Confirm** to save it as-is, **Review
    ```
    Placeholder syntax depends on the app; `ts` is optional (unix seconds or ms).
 
-**iPhone:** iOS doesn't let apps read SMS, but a Shortcuts automation can forward them:
-1. Shortcuts → **Automation** → **+** → **Message**. Set *Message Contains* to `Rs` (add another automation for `INR`), then choose **Run Immediately**.
-2. Add **Get Contents of URL** with the URL from **More → SMS auto-capture**, *Method* `POST` and *Request Body* `JSON`. Add the fields `sender` = *Shortcut Input → Sender* and `text` = *Shortcut Input → Content*.
+**iPhone:** iOS doesn't let apps read SMS, but a Shortcuts automation can forward them, and a Mac can catch up on missed ones. Follow [Paisapeek on iPhone](IOS.md).
 
 Interactive API docs are at `/api/docs`.
 

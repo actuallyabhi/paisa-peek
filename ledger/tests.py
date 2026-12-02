@@ -44,6 +44,9 @@ SMS_CASES = [
      "10.00", "expense", "q677934627@ybl", "6222", "664254091388", "HDFC", "2026-10-03"),
     ("AD-HSBCIN", "HSBC Credit Card xx4314 used at DTDC IN for INR 170.00 on 30/11/26. Avl limit INR 146091.18; due INR\n3908.82. Call\n+914065118002 to report fraud.",
      "170.00", "expense", "DTDC IN", "4314", "", "HSBC", "2026-11-30"),
+    # Screenshot OCR: stray full stops, and the date mangled into "₹30" (falls back to the receive date).
+    ("", "HSBC Credit Card xx4314. used at RAZ*LLA. PROFESSIONAL TRAI for INR. 1040.00 on ₹30 AvI limit. INR 145051.18; due INR. 4948.82. Call. +914065118002 to report. fraud",
+     "1040.00", "expense", "RAZ*LLA. PROFESSIONAL TRAI", "4314", "", "HSBC", "2026-09-29"),
     # No template for this bank: generic heuristic, date falls back to the receive date.
     ("XY-RBLBNK", "Your a/c no. XX7777 is debited for Rs.99.00 on 29-09-2026 towards YOUTUBE. Ref 526712345685",
      "99.00", "expense", "YOUTUBE", "7777", "526712345685", "", "2026-09-29"),
