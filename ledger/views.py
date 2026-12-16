@@ -26,7 +26,7 @@ from django.views.decorators.http import require_POST
 from . import backup, charts, csv_import, llm, ocr, push, ramble as ramble_parser, split
 from .ingest import Skipped, ingest
 from .paging import paginate
-from .forms import now_hm, party_named, review, AccountForm, ExpectedForm, NotifyForm, PartyForm, PartyTxnForm, RambleForm, RecurringForm, TxnForm
+from .forms import now_hm, party_named, review, AccountForm, ExpectedForm, PartyExpectForm, NotifyForm, PartyForm, PartyTxnForm, RambleForm, RecurringForm, TxnForm
 from .models import Account, ApiToken, Category, NotifySettings, Party, PushSubscription, Recurring, Rule, Transaction, clamp_day
 
 
@@ -760,13 +760,26 @@ def party(request, pk):
             party=p, description=_("Settled, no money changed hands"), source="settle", status="confirmed")
         _celebrate(request, _("%(name)s is all settled 🤝") % {"name": p.name}, [t])
         return redirect("party", pk=pk)
+    total = PartyExpectForm(request.POST if action == "expect" else None, party=p)
+    if action == "expect" and total.is_valid():
+        total.save()
+        return redirect("party", pk=pk)
+    if action == "unexpect":
+        Party.objects.filter(pk=pk).update(expected_amount=None, expected_on=None, expected_upto=None, expected_base=0)
+        return redirect("party", pk=pk)
     if action == "collect":
         # Looked up among what's still owed, so a double tap can't record the receipt twice.
-        if t := next((t for t in Transaction.expected(p) if str(t.pk) == request.POST.get("t")), None):
-            receipt = Transaction.objects.create(
-                date=timezone.localdate(), time=now_hm(), amount=t.left, kind="repay_in" if t.kind == "lend" else "income",
-                party=p, account=t.account or Account.default(), description=t.description or t.merchant, returns=t)
-            _celebrate(request, _("Noted in %(name)s's ledger ✍️") % {"name": p.name}, [receipt])
+        if t := next((t for t in Transaction.expected(p) if t.ref == request.POST.get("t")), None):
+            if t.ref == "all":  # repays what they owe; anything beyond that (a deposit, a refund) is income
+                repaid = min(max(p.balance, Decimal(0)), t.left)
+                parts, returns = [("repay_in", repaid), ("income", t.left - repaid)], None
+            else:
+                parts, returns = [("repay_in" if t.kind == "lend" else "income", t.left)], t
+            receipts = [Transaction.objects.create(
+                date=timezone.localdate(), time=now_hm(), amount=amount, kind=kind, party=p, source="collect",
+                account=t.account or Account.default(), description=t.description or t.merchant, returns=returns)
+                for kind, amount in parts if amount]
+            _celebrate(request, _("Noted in %(name)s's ledger ✍️") % {"name": p.name}, receipts)
         return redirect("party", pk=pk)
     if action == "delete":
         if p.entries:
@@ -787,6 +800,7 @@ def party(request, pk):
     page = paginate(request, rows[::-1], per_page=25)  # newest first; running balance already computed over all
     return render(request, "ledger/party.html", {"p": p, "rows": rows, "page": page, "totals": totals,
                                                  "steps": charts.balance_steps(rows),
-                                                 "expected": Transaction.expected(p), "today": timezone.localdate(),
+                                                 "expected": Transaction.expected(p), "total": total,
+                                                 "has_total": p.expected_left() > 0, "today": timezone.localdate(),
                                                  "default_account": Account.default(),
                                                  "entry": entry, "edit": edit})

@@ -159,6 +159,11 @@ class Party(models.Model):
     name = models.CharField(max_length=100, unique=True)
     kind = models.CharField(max_length=10, choices=KINDS, default="person")
     notes = models.CharField(max_length=500, blank=True)
+    # One total expected back from them as a whole, instead of entry by entry. Null = not set.
+    expected_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    expected_on = models.DateField(null=True, blank=True)
+    expected_base = models.DecimalField(max_digits=14, decimal_places=2, default=0)  # received() when the total was set
+    expected_upto = models.PositiveBigIntegerField(null=True, blank=True)  # newest entry then: the total covers up to here
 
     class Meta:
         ordering = ["name"]
@@ -166,6 +171,17 @@ class Party(models.Model):
 
     def __str__(self):
         return self.name
+
+    def received(self) -> Decimal:
+        """Money from them that counts against a total: repayments, and whatever "Received" recorded."""
+        came = self.transactions.filter(models.Q(kind="repay_in") | models.Q(kind="income", source="collect"),
+                                        status="confirmed")
+        return came.aggregate(s=Sum("amount"))["s"] or Decimal(0)
+
+    def expected_left(self) -> Decimal:
+        if self.expected_amount is None:
+            return Decimal(0)
+        return min(max(self.expected_amount - (self.received() - self.expected_base), Decimal(0)), self.expected_amount)
 
 
 class Transaction(models.Model):
@@ -230,22 +246,37 @@ class Transaction(models.Model):
 
     @classmethod
     def expected(cls, party=None) -> list["Transaction"]:
-        """Money still expected back, soonest first (undated last), each with `.left`.
+        """Money still expected back, soonest first (undated last), each with `.left` and `.ref`.
+
+        A total set on a person replaces their entry-by-entry marks while any of it is outstanding (it's returned
+        here as an unsaved Transaction with ref "all"); once paid, only entries added after it count again.
 
         Lends: replayed in date order, so only repayments made after a loan pay it down. A "Received" receipt pays
         its own loan first; other repayments (and borrowing) pay the soonest-expected open loan, unmarked ones last.
         Expenses (deposits, refunds) aren't part of the balance, so only their "Received" receipts reduce them.
         """
         def order(t):
-            return (t.expected_amount is None, t.expected_on or date.max, t.date, t.pk)
+            return (t.expected_amount is None, t.expected_on or date.max, t.date, t.pk or 0)
+
+        totals, covered = [], {}  # covered: party id -> (total still outstanding, newest entry it covers)
+        parties = Party.objects.filter(expected_amount__isnull=False)
+        for p in parties.filter(pk=party.pk) if party else parties:
+            left = p.expected_left()
+            covered[p.pk] = (left > 0, p.expected_upto or 0)
+            if left:
+                t = cls(party=p, kind="lend", amount=p.expected_amount, expected_amount=p.expected_amount,
+                        expected_on=p.expected_on, date=date.today())
+                t.left, t.ref = left, "all"
+                totals.append(t)
 
         ok = cls.objects.filter(status="confirmed", party__isnull=False)
         marked = ok.filter(expected_amount__isnull=False, kind__in=("lend", "expense"))
         if party:
             marked = marked.filter(party=party)
-        marked = list(marked.select_related("party", "account"))
+        marked = [t for t in marked.select_related("party", "account")
+                  if t.party_id not in covered or (not covered[t.party_id][0] and t.pk > covered[t.party_id][1])]
         if not marked:
-            return []
+            return sorted(totals, key=order)
         ids = {t.party_id for t in marked}
         unpaid, got = {}, {}  # lend pk -> not yet repaid; pk -> paid back so far
         for pid in ids:
@@ -268,7 +299,8 @@ class Transaction(models.Model):
             got[r.returns_id] = got.get(r.returns_id, 0) + r.amount
         for t in marked:
             t.left = max(min(t.expected_amount, t.amount) - got.get(t.pk, 0), Decimal(0))
-        return sorted((t for t in marked if t.left), key=order)
+            t.ref = str(t.pk)
+        return sorted([t for t in marked if t.left] + totals, key=order)
 
     @property
     def sign(self):

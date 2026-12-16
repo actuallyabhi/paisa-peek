@@ -30,14 +30,14 @@
   <ul class="divide-y divide-line">
   {% for t in expected %}
     <li class="flex items-center gap-3 py-2">
-      <a href="{% url 'txn_edit' t.pk %}?next={% url 'party' p.pk %}" class="min-w-0 flex-1">
-        <div class="font-medium tabular-nums">{{ t.left|inr }}{% if t.description %} <span class="font-normal text-muted">· {{ t.description }}</span>{% endif %}</div>
+      <a href="{% if t.pk %}{% url 'txn_edit' t.pk %}?next={% url 'party' p.pk %}{% else %}#total{% endif %}" class="min-w-0 flex-1">
+        <div class="font-medium tabular-nums">{{ t.left|inr }}{% if not t.pk %} <span class="font-normal text-muted">· {% translate "in total" %}</span>{% elif t.description %} <span class="font-normal text-muted">· {{ t.description }}</span>{% endif %}</div>
         <div class="text-xs {% if t.expected_on and t.expected_on < today %}text-bad{% else %}text-muted{% endif %}">
           {% if not t.expected_on %}{% translate "No date" %}{% elif t.expected_on < today %}{% blocktranslate with date=t.expected_on|date:"d M Y" %}Overdue since {{ date }}{% endblocktranslate %}{% else %}{% blocktranslate with date=t.expected_on|date:"d M Y" %}By {{ date }}{% endblocktranslate %}{% endif %}
         </div>
       </a>
       <form method="post" onsubmit="return confirm('{% blocktranslate with amount=t.left|inr account=t.account|default:default_account|default:"—"|escapejs %}Record {{ amount }} as received today? Account: {{ account }}{% endblocktranslate %}')">
-        {% csrf_token %}<input type="hidden" name="action" value="collect"><input type="hidden" name="t" value="{{ t.pk }}">
+        {% csrf_token %}<input type="hidden" name="action" value="collect"><input type="hidden" name="t" value="{{ t.ref }}">
         <button class="btn-secondary px-3 text-sm">{% translate "Received" %}</button>
       </form>
     </li>
@@ -45,6 +45,19 @@
   </ul>
 </section>
 {% endif %}
+
+<details id="total" class="card mb-6 p-4" {% if total.errors %}open{% endif %}>
+  <summary class="cursor-pointer font-medium">{% blocktranslate with name=p.name %}Expect money back from {{ name }} in total{% endblocktranslate %}</summary>
+  <p class="mt-2 text-xs text-muted">{% translate "One amount and date for everything, instead of entry by entry. While it's outstanding, marks on single entries aren't counted." %}</p>
+  <form method="post" class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    {% csrf_token %}<input type="hidden" name="action" value="expect">
+    {% for field in total %}<label class="block text-sm"><span class="text-muted">{{ field.label }}</span>{{ field }}{% for e in field.errors %}<span class="text-xs text-bad">{{ e }}</span>{% endfor %}</label>{% endfor %}
+    <div class="col-span-2 sm:col-span-4"><button class="btn">{% translate "Save" %}</button></div>
+  </form>
+  {% if has_total %}
+  <form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="unexpect"><button class="text-sm text-bad hover:underline">{% translate "Remove the total" %}</button></form>
+  {% endif %}
+</details>
 
 {% if steps %}{% include "ledger/_chart_balance.html" %}{% endif %}
 

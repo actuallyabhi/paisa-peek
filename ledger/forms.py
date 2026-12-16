@@ -90,15 +90,43 @@ class ExpectFields(forms.Form):
     expected_on = forms.DateField(label=_("Or by date"), required=False, widget=ISO_DATE)
 
 
+def due_date(start, data: dict):
+    """The date box, unless a duration is given: that counts from `start` and wins."""
+    if n := data["expect_in"]:
+        return Recurring(next_due=start, every=n, unit=data["expect_unit"] or "month").following_due()
+    return data["expected_on"]
+
+
+class PartyExpectForm(ExpectFields):
+    """One total expected back from a person or company."""
+
+    def __init__(self, *args, party, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.fields["expect_back"]
+        self.party = party  # annotated with .balance
+        self.fields["expected_amount"].widget.attrs["placeholder"] = _("All they owe now")
+        if left := party.expected_left():
+            self.initial.update(expected_amount=left, expected_on=party.expected_on)
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("expected_amount") and self.party.balance <= 0 and "expected_amount" not in self.errors:
+            self.add_error("expected_amount", _("They don't owe you anything now, so enter an amount."))
+        return data
+
+    def save(self):
+        p = self.party
+        p.expected_amount = self.cleaned_data["expected_amount"] or p.balance
+        p.expected_on = due_date(timezone.localdate(), self.cleaned_data)
+        p.expected_base = p.received()
+        p.expected_upto = Transaction.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+        p.save(update_fields=["expected_amount", "expected_on", "expected_base", "expected_upto"])
+
+
 def set_expected(t: Transaction, data: dict) -> None:
-    """Apply cleaned ExpectFields to t (not saved). A duration counts from t.date and wins over the date."""
-    on = None
-    if data["expect_back"]:
-        on = data["expected_on"]
-        if n := data["expect_in"]:
-            on = Recurring(next_due=t.date, every=n, unit=data["expect_unit"] or "month").following_due()
+    """Apply cleaned ExpectFields to t (not saved). A duration counts from t.date."""
     t.expected_amount = (data["expected_amount"] or t.amount) if data["expect_back"] else None
-    t.expected_on = on
+    t.expected_on = due_date(t.date, data) if data["expect_back"] else None
 
 
 class TxnForm(ExpectFields, forms.ModelForm):

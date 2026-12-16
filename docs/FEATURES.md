@@ -110,6 +110,7 @@ Four types track money between you and them:
 
 On a **Lent** or **Expense** entry with a person or company, open **Expecting it back?** and tick the box. You can do this while adding it (by hand, in Ramble's review cards, or when you mark a bank SMS as **Lent** in the web or Android Inbox) or later by editing it. You can give a smaller amount than the whole, and either a duration (*3 months*) or a date.
 
+- For one amount from a person or company as a whole, use **Expect money back from … in total** on their page. Leave the amount blank for all they owe now. It replaces their single-entry marks while outstanding. Repayments and **Received** count it down.
 - People shows a **May come back** total, and each person's page lists what's expected with a **Received** button.
 - Accounts adds what's expected within 6 months (change it under **More → Expected money**) to your money.
 - You get a push reminder on the date, then weekly while it's overdue.

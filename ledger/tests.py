@@ -1529,3 +1529,28 @@ class ExpectedReturnTests(TestCase):
                "r0-party_name": "Priya", "r0-expect_back": "on", "r0-expect_in": "1", "r0-expect_unit": "year"}
         self.client.post("/ramble/save/", row)
         self.assertEqual(Transaction.objects.get(party__name="Priya").expected_on, date(2027, 3, 1))
+
+    def test_total_for_a_person_replaces_entry_marks(self):
+        from .models import Party
+        from .reminders import due
+        p = Party.objects.create(name="Rohan")
+        url = f"/people/{p.pk}/"
+        self.assertContains(self.client.post(url, {"action": "expect"}), "enter an amount")  # owes nothing yet
+        self.add(p, "lend", 1000, date(2026, 1, 1), expected_amount=1000, expected_on=date(2026, 2, 1))
+        self.add(p, "repay_in", 200, date(2026, 1, 5))  # before the total: already reflected in the balance
+        self.client.post(url, {"action": "expect", "expected_on": "2026-03-01"})  # blank = the 800 owed now
+        self.assertEqual([(t.ref, t.left) for t in Transaction.expected()], [("all", 800)])
+        self.assertIn(f"collect:party{p.pk}:2026-03-01:0", [k for k, *_ in due(datetime(2026, 3, 1, 10))])
+        self.add(p, "repay_in", 300, date(2026, 2, 5))
+        self.assertEqual([t.left for t in Transaction.expected()], [500])
+
+        # more than they owe (e.g. a deposit on top): Received splits it into repayment + income
+        self.client.post(url, {"action": "expect", "expected_amount": "900"})
+        self.client.post(url, {"action": "collect", "t": "all"})
+        got = sorted(Transaction.objects.filter(source="collect").values_list("kind", "amount"))
+        self.assertEqual(got, [("income", 400), ("repay_in", 500)])
+        self.assertEqual(Transaction.expected(), [])  # the old entry mark stays covered by the total
+        new = self.add(p, "lend", 50, date(2027, 1, 1), expected_amount=50)
+        self.assertEqual([t.pk for t in Transaction.expected()], [new.pk])
+        self.client.post(url, {"action": "unexpect"})
+        self.assertIsNone(Party.objects.get(pk=p.pk).expected_amount)

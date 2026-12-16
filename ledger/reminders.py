@@ -40,7 +40,7 @@ def due(now: datetime) -> list[tuple[str, str, str, str]]:
         if t.expected_on and t.expected_on <= today:
             weeks = (today - t.expected_on).days // 7  # in the key: once on the day, then weekly while overdue
             when = "today" if t.expected_on == today else f"since {t.expected_on:%d %b}"
-            out.append((f"collect:{t.pk}:{t.expected_on}:{weeks}", f"Collect from {t.party.name}: due {when}",
+            out.append((f"collect:{t.pk or f'party{t.party_id}'}:{t.expected_on}:{weeks}", f"Collect from {t.party.name}: due {when}",
                         f"{inr(t.left)} expected back. Tap to mark it received.", reverse("party", args=[t.party_id])))
     return out
 

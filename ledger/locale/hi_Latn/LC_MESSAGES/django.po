@@ -2125,3 +2125,22 @@ msgid "Total money in %(n)s month"
 msgid_plural "Total money in %(n)s months"
 msgstr[0] "%(n)s mahine mein total paisa"
 msgstr[1] "%(n)s mahine mein total paisa"
+
+msgid "All they owe now"
+msgstr "Abhi ka poora baaki"
+
+msgid "They don't owe you anything now, so enter an amount."
+msgstr "Abhi un par aapka kuch baaki nahi hai, isliye amount likho."
+
+msgid "in total"
+msgstr "total milakar"
+
+#, python-format
+msgid "Expect money back from %(name)s in total"
+msgstr "%(name)s se total paisa wapas aana hai"
+
+msgid "One amount and date for everything, instead of entry by entry. While it's outstanding, marks on single entries aren't counted."
+msgstr "Har entry ke bajaye sab ke liye ek amount aur date. Jab tak yeh baaki hai, alag-alag entry ke mark nahi gine jaate."
+
+msgid "Remove the total"
+msgstr "Total hatao"
