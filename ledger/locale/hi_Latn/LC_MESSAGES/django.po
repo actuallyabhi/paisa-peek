@@ -2057,3 +2057,71 @@ msgstr "Isme transactions hain; pehle unhe badlo ya hatao."
 
 #~ msgid "Salary, stipends, subscriptions: reminders + one tap"
 #~ msgstr "Salary, stipend, subscriptions: reminders + ek tap"
+
+msgid "Expect this money back"
+msgstr "Yeh paisa wapas aana hai"
+
+msgid "Amount expected"
+msgstr "Kitna wapas aayega"
+
+msgid "All of it"
+msgstr "Poora"
+
+msgid "Back in"
+msgstr "Kitne time mein"
+
+msgid "Or by date"
+msgstr "Ya is date tak"
+
+msgid "Only for money lent or paid to a person or company."
+msgstr "Sirf kisi bande ya company ko diye ya udhaar paise ke liye."
+
+msgid "Can't be more than the amount."
+msgstr "Amount se zyada nahi ho sakta."
+
+msgid "Count money expected within (months)"
+msgstr "Kitne mahine ka aane wala paisa ginein"
+
+msgid "Expecting it back?"
+msgstr "Wapas aana hai?"
+
+#, python-format
+msgid "%(now)s now + %(coming)s expected back"
+msgstr "Abhi %(now)s + aane wale %(coming)s"
+
+#, python-format
+msgid "%(amount)s more is later or has no date"
+msgstr "%(amount)s aur, baad mein ya bina date ke"
+
+msgid "Expected back"
+msgstr "Wapas aane wala"
+
+msgid "No date"
+msgstr "Koi date nahi"
+
+#, python-format
+msgid "Overdue since %(date)s"
+msgstr "%(date)s se baaki"
+
+#, python-format
+msgid "By %(date)s"
+msgstr "%(date)s tak"
+
+#, python-format
+msgid "Record %(amount)s as received today? Account: %(account)s"
+msgstr "%(amount)s aaj mila likhein? Account: %(account)s"
+
+msgid "May come back"
+msgstr "Wapas aa sakta hai"
+
+msgid "Expected money"
+msgstr "Aane wala paisa"
+
+msgid "Accounts shows your money plus what you expect back in this period. You're reminded to collect on the date, then weekly while it's overdue."
+msgstr "Accounts page par aapka paisa aur is time mein aane wala paisa dikhta hai. Date par collect karne ki yaad dilate hain, phir baaki rehne tak har hafte."
+
+#, python-format
+msgid "Total money in %(n)s month"
+msgid_plural "Total money in %(n)s months"
+msgstr[0] "%(n)s mahine mein total paisa"
+msgstr[1] "%(n)s mahine mein total paisa"

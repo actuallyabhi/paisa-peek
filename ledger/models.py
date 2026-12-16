@@ -204,6 +204,11 @@ class Transaction(models.Model):
     tags = models.ManyToManyField(Tag, blank=True)
     # Split bill: the expense keeps your share; each other person's share is a "lend" pointing back here.
     split_of = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="split_shares")
+    # Money you expect back (a loan, a deposit…). Null amount = not expected.
+    expected_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    expected_on = models.DateField(null=True, blank=True)
+    # Set on a receipt recorded with "Received": which expected transaction it pays back.
+    returns = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="returned")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -222,6 +227,48 @@ class Transaction(models.Model):
     def split_total(self):
         """The whole bill of a split expense: your share plus everyone else's."""
         return self.amount + sum(s.amount for s in self.split_shares.all())
+
+    @classmethod
+    def expected(cls, party=None) -> list["Transaction"]:
+        """Money still expected back, soonest first (undated last), each with `.left`.
+
+        Lends: replayed in date order, so only repayments made after a loan pay it down. A "Received" receipt pays
+        its own loan first; other repayments (and borrowing) pay the soonest-expected open loan, unmarked ones last.
+        Expenses (deposits, refunds) aren't part of the balance, so only their "Received" receipts reduce them.
+        """
+        def order(t):
+            return (t.expected_amount is None, t.expected_on or date.max, t.date, t.pk)
+
+        ok = cls.objects.filter(status="confirmed", party__isnull=False)
+        marked = ok.filter(expected_amount__isnull=False, kind__in=("lend", "expense"))
+        if party:
+            marked = marked.filter(party=party)
+        marked = list(marked.select_related("party", "account"))
+        if not marked:
+            return []
+        ids = {t.party_id for t in marked}
+        unpaid, got = {}, {}  # lend pk -> not yet repaid; pk -> paid back so far
+        for pid in ids:
+            open_, credit = [], Decimal(0)  # credit: repaid/borrowed with no open loan yet
+            for t in ok.filter(party_id=pid, kind__in=cls.LOAN_KINDS).order_by("date", "id"):
+                if t.kind in cls.OWED_UP:
+                    used = min(credit, t.amount)
+                    credit -= used
+                    unpaid[t.pk], got[t.pk] = t.amount - used, got.get(t.pk, 0) + used
+                    open_.append(t)
+                    continue
+                money = t.amount
+                for lend in sorted(open_, key=lambda x: (x.pk != t.returns_id, order(x))):
+                    used = min(money, unpaid[lend.pk])
+                    money -= used
+                    unpaid[lend.pk] -= used
+                    got[lend.pk] += used
+                credit += money
+        for r in ok.filter(returns__in=[t for t in marked if t.kind == "expense"]):
+            got[r.returns_id] = got.get(r.returns_id, 0) + r.amount
+        for t in marked:
+            t.left = max(min(t.expected_amount, t.amount) - got.get(t.pk, 0), Decimal(0))
+        return sorted((t for t in marked if t.left), key=order)
 
     @property
     def sign(self):
@@ -329,6 +376,8 @@ class NotifySettings(models.Model):
     reminders_enabled = models.BooleanField("Bill, subscription and card statement reminders", default=True)
     reminder_time = models.TimeField(default=time(9, 0))
     interest_auto_confirm = models.BooleanField(default=False)  # else estimated interest waits in the Inbox
+    # Accounts page: count money expected back within this many months (not a notification, but this is the settings row).
+    expected_months = models.PositiveSmallIntegerField(default=6, validators=[MinValueValidator(1), MaxValueValidator(120)])
 
     @classmethod
     def get(cls):

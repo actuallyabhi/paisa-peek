@@ -77,4 +77,11 @@
     <string name="downloading">%1$s download ho raha hai…</string>
     <string name="reading_screenshot">Screenshot padh rahe hain…</string>
     <string name="screenshot_unreadable">Woh image khul nahi paayi.</string>
+    <string name="expect_back">Yeh paisa wapas aana hai</string>
+    <string name="back_in">Kitne time mein (optional)</string>
+    <string name="amount_expected">Kitna wapas aayega (khaali = poora)</string>
+    <string name="unit_days">Din</string>
+    <string name="unit_weeks">Hafte</string>
+    <string name="unit_months">Mahine</string>
+    <string name="unit_years">Saal</string>
 </resources>

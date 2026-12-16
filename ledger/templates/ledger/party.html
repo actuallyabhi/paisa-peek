@@ -24,6 +24,28 @@
   {% endif %}
 </div>
 
+{% if expected %}
+<section class="card mb-6 p-4">
+  <h2 class="font-display font-semibold">⏳ {% translate "Expected back" %}</h2>
+  <ul class="divide-y divide-line">
+  {% for t in expected %}
+    <li class="flex items-center gap-3 py-2">
+      <a href="{% url 'txn_edit' t.pk %}?next={% url 'party' p.pk %}" class="min-w-0 flex-1">
+        <div class="font-medium tabular-nums">{{ t.left|inr }}{% if t.description %} <span class="font-normal text-muted">· {{ t.description }}</span>{% endif %}</div>
+        <div class="text-xs {% if t.expected_on and t.expected_on < today %}text-bad{% else %}text-muted{% endif %}">
+          {% if not t.expected_on %}{% translate "No date" %}{% elif t.expected_on < today %}{% blocktranslate with date=t.expected_on|date:"d M Y" %}Overdue since {{ date }}{% endblocktranslate %}{% else %}{% blocktranslate with date=t.expected_on|date:"d M Y" %}By {{ date }}{% endblocktranslate %}{% endif %}
+        </div>
+      </a>
+      <form method="post" onsubmit="return confirm('{% blocktranslate with amount=t.left|inr account=t.account|default:default_account|default:"—"|escapejs %}Record {{ amount }} as received today? Account: {{ account }}{% endblocktranslate %}')">
+        {% csrf_token %}<input type="hidden" name="action" value="collect"><input type="hidden" name="t" value="{{ t.pk }}">
+        <button class="btn-secondary px-3 text-sm">{% translate "Received" %}</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 {% if steps %}{% include "ledger/_chart_balance.html" %}{% endif %}
 
 <details class="mb-6 card p-4" {% if entry.errors %}open{% endif %}>

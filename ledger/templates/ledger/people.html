@@ -10,6 +10,7 @@
   <div class="stat"><div class="text-xs text-muted">{% translate "Owed to me" %}</div><div class="stat-value text-good">{{ owed_to_me|inr }}</div></div>
   <div class="stat"><div class="text-xs text-muted">{% translate "I owe" %}</div><div class="stat-value text-bad">{{ i_owe|inr }}</div></div>
   <div class="stat"><div class="text-xs text-muted">{% translate "Net" %}</div><div class="stat-value">{{ owed_to_me|sub:i_owe|inr }}</div></div>
+  {% if expected %}<div class="stat"><div class="text-xs text-muted">{% translate "May come back" %}</div><div class="stat-value">{{ expected|inr }}</div></div>{% endif %}
 </div>
 
 {% include "ledger/_chart_owed.html" %}

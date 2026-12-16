@@ -138,12 +138,18 @@ class StatusIn(Schema):
     kind: str | None = None
     party_name: str = ""
     to_account: int | None = None
+    # Lent only: expect it back, optionally just part of it, optionally within a duration.
+    expect_back: bool = False
+    expected_amount: str = ""
+    expect_in: int | None = None
+    expect_unit: str = "month"
 
 
 @api.post("/txns/{pk}/status")
 def txn_status(request, pk: int, payload: StatusIn):
     try:
-        review(get_object_or_404(Transaction, pk=pk), payload.status, payload.category, payload.kind, payload.party_name, payload.to_account)
+        review(get_object_or_404(Transaction, pk=pk), payload.status, payload.category, payload.kind, payload.party_name, payload.to_account,
+               expect=payload.dict())
     except ValueError as e:
         raise HttpError(400, str(e))
     return {"pending": Transaction.objects.filter(status="pending").count()}

@@ -26,7 +26,7 @@ from django.views.decorators.http import require_POST
 from . import backup, charts, csv_import, llm, ocr, push, ramble as ramble_parser, split
 from .ingest import Skipped, ingest
 from .paging import paginate
-from .forms import now_hm, party_named, review, AccountForm, NotifyForm, PartyForm, PartyTxnForm, RambleForm, RecurringForm, TxnForm
+from .forms import now_hm, party_named, review, AccountForm, ExpectedForm, NotifyForm, PartyForm, PartyTxnForm, RambleForm, RecurringForm, TxnForm
 from .models import Account, ApiToken, Category, NotifySettings, Party, PushSubscription, Recurring, Rule, Transaction, clamp_day
 
 
@@ -348,7 +348,7 @@ def inbox(request):
         "categories": Category.objects.all(),
         "money_in": [(k, v) for k, v in Transaction.KINDS if k in Transaction.MONEY_IN],
         "money_out": [(k, v) for k, v in Transaction.KINDS if k in Transaction.OUT_KINDS],
-        "accounts": Account.objects.all(),
+        "accounts": Account.objects.all(), "units": Recurring.UNITS,
     })
 
 
@@ -359,7 +359,7 @@ def txn_status(request, pk):
     t = get_object_or_404(Transaction, pk=pk)
     try:
         review(t, request.POST.get("status"), request.POST.get("category"), request.POST.get("kind"), request.POST.get("party_name", ""),
-               request.POST.get("to_account"))
+               request.POST.get("to_account"), expect=request.POST)
     except ValueError as e:
         return HttpResponseBadRequest(str(e))
     if request.headers.get("HX-Request"):
@@ -372,16 +372,21 @@ def txn_status(request, pk):
 def settings_page(request):
     """The "More" tab: notifications, SMS token, links to everything else."""
     notify = NotifyForm(request.POST if request.POST.get("action") == "notify" else None, instance=NotifySettings.get())
+    horizon = ExpectedForm(request.POST if request.POST.get("action") == "expected" else None, instance=NotifySettings.get())
     if request.method == "POST":
-        if request.POST.get("action") == "token":
+        if horizon.is_bound:
+            if horizon.is_valid():
+                horizon.save()
+                return redirect("settings")
+        elif request.POST.get("action") == "token":
             ApiToken.objects.all().delete()
             return redirect("settings")
-        if notify.is_valid():
+        elif notify.is_valid():
             notify.save()
             messages.success(request, _("Notification settings saved."))
             return redirect("settings")
     return render(request, "ledger/settings.html", {
-        "token": ApiToken.current(), "base": request.build_absolute_uri("/")[:-1], "notify": notify,
+        "token": ApiToken.current(), "base": request.build_absolute_uri("/")[:-1], "notify": notify, "horizon": horizon,
         "vapid_key": push.public_key(), "devices": PushSubscription.objects.count(),
         "version": VERSION,
         "links": [
@@ -469,7 +474,15 @@ def accounts(request):
         a.bal = a.balance
     assets = sum(a.bal for a in accts if not a.is_credit)
     dues = -sum(a.bal for a in accts if a.is_credit)
+    months = NotifySettings.get().expected_months
+    until = Recurring(next_due=timezone.localdate(), every=months, unit="month").following_due()
+    expected = Transaction.expected()
+    soon = [t for t in expected if t.expected_on and t.expected_on <= until]  # overdue ones are still expected
+    coming = sum(t.left for t in soon)
     return render(request, "ledger/accounts.html", {"accounts": accts, "assets": assets, "dues": dues, "net": assets - dues,
+                                                    "months": months, "soon": soon, "coming": coming,
+                                                    "total": assets + coming, "beyond": sum(t.left for t in expected) - coming,
+                                                    "today": timezone.localdate(),
                                                     "credit": Account.credit_usage()})
 
 
@@ -718,6 +731,7 @@ def people(request):
         "owed_chart": charts.owed_diverging(parties),
         "lending": {"lent": lent, "repaid": min(repaid, lent), "out": still_out,
                     "repaid_w": charts.pct(min(repaid, lent), lent), "out_w": charts.pct(still_out, lent)},
+        "expected": sum(t.left for t in Transaction.expected()),
         "form": form, "show_all": show_all, "parties": (page := paginate(request, shown)), "page": page,
         "settled": sum(1 for p in parties if not p.balance and p.loans),
         "owed_to_me": sum(p.balance for p in parties if p.balance > 0),
@@ -746,6 +760,14 @@ def party(request, pk):
             party=p, description=_("Settled, no money changed hands"), source="settle", status="confirmed")
         _celebrate(request, _("%(name)s is all settled 🤝") % {"name": p.name}, [t])
         return redirect("party", pk=pk)
+    if action == "collect":
+        # Looked up among what's still owed, so a double tap can't record the receipt twice.
+        if t := next((t for t in Transaction.expected(p) if str(t.pk) == request.POST.get("t")), None):
+            receipt = Transaction.objects.create(
+                date=timezone.localdate(), time=now_hm(), amount=t.left, kind="repay_in" if t.kind == "lend" else "income",
+                party=p, account=t.account or Account.default(), description=t.description or t.merchant, returns=t)
+            _celebrate(request, _("Noted in %(name)s's ledger ✍️") % {"name": p.name}, [receipt])
+        return redirect("party", pk=pk)
     if action == "delete":
         if p.entries:
             messages.error(request, _("Has transactions; reassign or delete those first."))
@@ -765,4 +787,6 @@ def party(request, pk):
     page = paginate(request, rows[::-1], per_page=25)  # newest first; running balance already computed over all
     return render(request, "ledger/party.html", {"p": p, "rows": rows, "page": page, "totals": totals,
                                                  "steps": charts.balance_steps(rows),
+                                                 "expected": Transaction.expected(p), "today": timezone.localdate(),
+                                                 "default_account": Account.default(),
                                                  "entry": entry, "edit": edit})

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -88,6 +90,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -312,6 +315,10 @@ private fun TxnCard(
     var kind by rememberSaveable(t.id) { mutableStateOf(t.kind) }
     var party by rememberSaveable(t.id) { mutableStateOf(t.partyName) }
     var toAccount by rememberSaveable(t.id) { mutableStateOf(t.toAccount) }
+    var expectBack by rememberSaveable(t.id) { mutableStateOf(false) }
+    var expectIn by rememberSaveable(t.id) { mutableStateOf("") }
+    var expectUnit by rememberSaveable(t.id) { mutableStateOf("month") }
+    var expectAmount by rememberSaveable(t.id) { mutableStateOf("") }
     val needsParty = kind in LOAN_KINDS && party.isBlank()
     val colors = MaterialTheme.colorScheme
 
@@ -349,6 +356,10 @@ private fun TxnCard(
                         if (kind == "transfer") AccountPicker(accounts.filter { it.second != t.account }, toAccount) { toAccount = it }
                         if (kind != "transfer" || toAccount == null) PersonField(party, { party = it }, parties, hint = "",
                             outgoing = true, required = kind in LOAN_KINDS, isError = needsParty)
+                        if (kind == "lend") ExpectFields(
+                            expectBack, { expectBack = it }, expectIn, { expectIn = it }, expectUnit, { expectUnit = it },
+                            expectAmount, { expectAmount = it },
+                        )
                     }
                 }
             }
@@ -360,6 +371,10 @@ private fun TxnCard(
                             if (t.moneyIn || kinds.isNotEmpty()) put("kind", kind).put("party_name", party)
                             if (kind == "expense") category?.let { put("category", it) }
                             if (kind == "transfer") toAccount?.let { put("to_account", it) }
+                            if (kind == "lend" && expectBack) {
+                                put("expect_back", true).put("expected_amount", expectAmount.trim()).put("expect_unit", expectUnit)
+                                expectIn.toIntOrNull()?.let { put("expect_in", it) }
+                            }
                         })
                     },
                     enabled = t.amount.isNotEmpty() && !busy && !needsParty,
@@ -389,6 +404,41 @@ private fun CategoryPicker(categories: List<Pair<Int, String>>, selected: Int?, 
         )
         ExposedDropdownMenu(open, { open = false }) {
             categories.forEach { (id, name) -> DropdownMenuItem(text = { Text(name) }, onClick = { onPick(id); open = false }) }
+        }
+    }
+}
+
+private val EXPECT_UNITS = listOf(
+    "day" to R.string.unit_days, "week" to R.string.unit_weeks, "month" to R.string.unit_months, "year" to R.string.unit_years,
+)
+
+/** "Expect this money back" on a lend: an optional duration and, if not all of it, an amount. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ExpectFields(
+    on: Boolean, onToggle: (Boolean) -> Unit, duration: String, onDuration: (String) -> Unit,
+    unit: String, onUnit: (String) -> Unit, amount: String, onAmount: (String) -> Unit,
+) {
+    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = onToggle).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(on, onCheckedChange = null)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.expect_back))
+        }
+        if (on) {
+            OutlinedTextField(duration, { onDuration(it.filter(Char::isDigit).take(3)) }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.back_in)) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EXPECT_UNITS.forEach { (id, label) ->
+                    ToggleButton(checked = id == unit, onCheckedChange = { onUnit(id) },
+                        modifier = Modifier.semantics { role = Role.RadioButton }) { Text(stringResource(label)) }
+                }
+            }
+            OutlinedTextField(amount, { onAmount(it.filter { c -> c.isDigit() || c == '.' }) }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.amount_expected)) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
     }
 }

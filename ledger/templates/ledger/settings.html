@@ -27,6 +27,17 @@
   <script>document.getElementById("charts-toggle").checked = document.documentElement.dataset.charts !== "off";</script>
 </section>
 
+<section id="expected" class="card mb-6 space-y-2 p-4">
+  <h2 class="font-medium">{% translate "Expected money" %}</h2>
+  <p class="text-xs text-muted">{% translate "Accounts shows your money plus what you expect back in this period. You're reminded to collect on the date, then weekly while it's overdue." %}</p>
+  <form method="post" class="flex flex-wrap items-end gap-3">
+    {% csrf_token %}<input type="hidden" name="action" value="expected">
+    <label class="block text-sm"><span class="text-muted">{{ horizon.expected_months.label }}</span>{{ horizon.expected_months }}</label>
+    <button class="btn-secondary">{% translate "Save" %}</button>
+    {% for e in horizon.expected_months.errors %}<span class="w-full text-xs text-bad">{{ e }}</span>{% endfor %}
+  </form>
+</section>
+
 <section id="notifications" class="card mb-6 space-y-4 p-4">
   <h2 class="font-medium">{% translate "Notifications" %}</h2>
   <div id="push-box" class="rounded-lg bg-sunk p-3 text-sm">

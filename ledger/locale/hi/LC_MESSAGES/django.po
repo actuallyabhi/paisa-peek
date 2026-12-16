@@ -2033,3 +2033,71 @@ msgstr "इसमें लेन-देन हैं; पहले उन्ह
 
 #~ msgid "Salary, stipends, subscriptions: reminders + one tap"
 #~ msgstr "सैलरी, स्टाइपेंड, सब्सक्रिप्शन: रिमाइंडर + एक टैप"
+
+msgid "Expect this money back"
+msgstr "यह पैसा वापस आना है"
+
+msgid "Amount expected"
+msgstr "कितना वापस आएगा"
+
+msgid "All of it"
+msgstr "पूरा"
+
+msgid "Back in"
+msgstr "कितने समय में"
+
+msgid "Or by date"
+msgstr "या इस तारीख तक"
+
+msgid "Only for money lent or paid to a person or company."
+msgstr "सिर्फ़ किसी व्यक्ति या कंपनी को दिए या उधार पैसे के लिए।"
+
+msgid "Can't be more than the amount."
+msgstr "रकम से ज़्यादा नहीं हो सकता।"
+
+msgid "Count money expected within (months)"
+msgstr "कितने महीनों का आने वाला पैसा गिनें"
+
+msgid "Expecting it back?"
+msgstr "वापस आना है?"
+
+#, python-format
+msgid "%(now)s now + %(coming)s expected back"
+msgstr "अभी %(now)s + आने वाले %(coming)s"
+
+#, python-format
+msgid "%(amount)s more is later or has no date"
+msgstr "%(amount)s और, बाद में या बिना तारीख के"
+
+msgid "Expected back"
+msgstr "वापस आने वाला"
+
+msgid "No date"
+msgstr "कोई तारीख नहीं"
+
+#, python-format
+msgid "Overdue since %(date)s"
+msgstr "%(date)s से बकाया"
+
+#, python-format
+msgid "By %(date)s"
+msgstr "%(date)s तक"
+
+#, python-format
+msgid "Record %(amount)s as received today? Account: %(account)s"
+msgstr "%(amount)s आज मिला लिखें? खाता: %(account)s"
+
+msgid "May come back"
+msgstr "वापस आ सकता है"
+
+msgid "Expected money"
+msgstr "आने वाला पैसा"
+
+msgid "Accounts shows your money plus what you expect back in this period. You're reminded to collect on the date, then weekly while it's overdue."
+msgstr "खाते वाले पेज पर आपका पैसा और इस अवधि में आने वाला पैसा दिखता है। तारीख पर वसूली की याद दिलाई जाती है, फिर बकाया रहने तक हर हफ़्ते।"
+
+#, python-format
+msgid "Total money in %(n)s month"
+msgid_plural "Total money in %(n)s months"
+msgstr[0] "%(n)s महीने में कुल पैसा"
+msgstr[1] "%(n)s महीनों में कुल पैसा"

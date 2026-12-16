@@ -6,7 +6,7 @@ from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Account, NotifySettings, Recurring, SentReminder, clamp_day
+from .models import Account, NotifySettings, Recurring, SentReminder, Transaction, clamp_day
 from .templatetags.money import inr
 
 
@@ -35,6 +35,13 @@ def due(now: datetime) -> list[tuple[str, str, str, str]]:
                            else (f"{r.name} to send {when}", "sent") if r.is_transfer else (f"{r.name} due {when}", "paid"))
             out.append((f"recurring:{r.pk}:{r.next_due}", title, f"{inr(r.amount)} · tap to mark it {done}.",
                         reverse("recurring")))
+
+    for t in Transaction.expected():
+        if t.expected_on and t.expected_on <= today:
+            weeks = (today - t.expected_on).days // 7  # in the key: once on the day, then weekly while overdue
+            when = "today" if t.expected_on == today else f"since {t.expected_on:%d %b}"
+            out.append((f"collect:{t.pk}:{t.expected_on}:{weeks}", f"Collect from {t.party.name}: due {when}",
+                        f"{inr(t.left)} expected back. Tap to mark it received.", reverse("party", args=[t.party_id])))
     return out
 
 

@@ -1,0 +1,18 @@
+{% load i18n %}<details class="rounded-lg bg-sunk p-3" {% if f.expect_back.value or f.expect_back.errors %}open{% endif %}>
+  <summary class="cursor-pointer text-sm font-medium">⏳ {% translate "Expecting it back?" %}</summary>
+  <label class="mt-2 flex items-center gap-2 text-sm">{{ f.expect_back }} {{ f.expect_back.label }}</label>
+  {% for e in f.expect_back.errors %}<span class="text-xs text-bad">{{ e }}</span>{% endfor %}
+  <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    {% for field in f %}{% if field.name != "expect_back" and field.name|slice:":6" == "expect" %}
+    <label class="block text-sm"><span class="text-muted">{{ field.label }}</span>{{ field }}{% for e in field.errors %}<span class="text-xs text-bad">{{ e }}</span>{% endfor %}</label>
+    {% endif %}{% endfor %}
+  </div>
+</details>
+<script>
+  // Offered for money lent (opened) or paid out (folded); hidden for anything else unless already ticked.
+  (d => {
+    const scope = d.closest(".ramble-row, form"), kind = scope.querySelector('[name$="kind"]'), box = d.querySelector("[type=checkbox]");
+    const sync = () => { d.hidden = !["lend", "expense"].includes(kind.value) && !box.checked; if (kind.value === "lend") d.open = true; };
+    kind.addEventListener("change", sync); sync();
+  })(document.currentScript.previousElementSibling);
+</script>

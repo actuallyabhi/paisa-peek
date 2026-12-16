@@ -1451,3 +1451,81 @@ class SplitTests(TestCase):
         self.assertContains(self.client.get(r.url), "Split bill")
         self.assertContains(self.client.get("/?view=month&month=2026-10"), "Cab")
 
+
+
+class ExpectedReturnTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user("u", password="x"))
+
+    def add(self, party, kind, amount, day, **kw):
+        return Transaction.objects.create(party=party, kind=kind, amount=amount, date=day, **kw)
+
+    def left(self):
+        return [(t.pk, t.left) for t in Transaction.expected()]
+
+    def test_repayments_pay_down_only_later_loans_and_received_pays_its_own(self):
+        from .models import Party
+        p = Party.objects.create(name="Rohan")
+        self.add(p, "lend", 500, date(2026, 1, 1))
+        self.add(p, "repay_in", 500, date(2026, 2, 1))  # settles the January loan, not the March one
+        a = self.add(p, "lend", 1000, date(2026, 3, 1), expected_amount=600, expected_on=date(2026, 12, 1))
+        b = self.add(p, "lend", 400, date(2026, 3, 2), expected_amount=400, expected_on=date(2026, 6, 1))
+        self.assertEqual(self.left(), [(b.pk, 400), (a.pk, 600)])
+        self.client.post(f"/people/{p.pk}/", {"action": "collect", "t": a.pk})
+        self.client.post(f"/people/{p.pk}/", {"action": "collect", "t": a.pk})  # double tap
+        self.assertEqual(self.left(), [(b.pk, 400)])
+        self.assertEqual(a.returned.count(), 1)
+        self.add(p, "repay_in", 100, date(2027, 1, 1))  # recorded by hand
+        self.assertEqual(self.left(), [(b.pk, 300)])
+
+    def test_form_duration_deposit_reminder_and_accounts_total(self):
+        from .models import NotifySettings, Party
+        from .reminders import due
+        p = Party.objects.create(name="Landlord", kind="company")
+        data = {"action": "entry", "date": "2026-01-31", "amount": "9000", "kind": "expense", "status": "confirmed",
+                "expect_back": "on", "expected_amount": "5000", "expect_in": "1", "expect_unit": "month"}
+        self.assertEqual(self.client.post(f"/people/{p.pk}/", data).status_code, 302)
+        t = Transaction.objects.get()
+        self.assertEqual((t.expected_amount, t.expected_on), (5000, date(2026, 2, 28)))
+        self.assertContains(self.client.get(f"/txns/{t.pk}/"), "5000")
+        self.assertContains(self.client.get("/accounts/"), "expected back")
+        self.assertContains(self.client.get("/people/"), "May come back")
+        keys = lambda d: [k for k, *_ in due(datetime(2026, *d, 10)) if k.startswith("collect")]
+        self.assertEqual(keys((2, 27)), [])
+        self.assertEqual(keys((2, 28)), [f"collect:{t.pk}:2026-02-28:0"])
+        self.assertEqual(keys((3, 7)), [f"collect:{t.pk}:2026-02-28:1"])
+        self.client.post("/settings/", {"action": "expected", "expected_months": "12"})
+        self.assertEqual(NotifySettings.get().expected_months, 12)
+        self.client.post(f"/people/{p.pk}/", {"action": "collect", "t": t.pk})
+        self.assertEqual(Transaction.objects.get(returns=t).kind, "income")
+        self.assertEqual(self.left(), [])
+
+    def test_only_loans_and_payments_can_be_expected(self):
+        from .models import Party
+        p = Party.objects.create(name="Rohan")
+        r = self.client.post(f"/people/{p.pk}/", {"action": "entry", "date": "2026-01-01", "amount": "10", "kind": "borrow",
+                                                  "status": "confirmed", "expect_back": "on"})
+        self.assertContains(r, "Only for money lent")
+
+    def test_lend_from_sms_or_ramble_can_be_marked(self):
+        t = Transaction.objects.create(date=date(2026, 1, 15), amount=900, kind="expense", status="pending", source="sms")
+        post = {"status": "confirmed", "kind": "lend", "party_name": "Rohan", "expect_back": "1", "expect_in": "2",
+                "expect_unit": "week"}
+        bad = self.client.post(f"/txns/{t.pk}/status/", {**post, "expected_amount": "901"})
+        self.assertEqual(bad.status_code, 400)
+        self.client.post(f"/txns/{t.pk}/status/", post)
+        t.refresh_from_db()
+        self.assertEqual((t.status, t.expected_amount, t.expected_on), ("confirmed", 900, date(2026, 1, 29)))
+
+        api = Transaction.objects.create(date=date(2026, 1, 15), amount=900, kind="expense", status="pending", source="sms")
+        r = self.client.post(f"/api/txns/{api.pk}/status?token={ApiToken.current()}", content_type="application/json",
+                             data={"status": "confirmed", "kind": "lend", "party_name": "Rohan", "expect_back": True,
+                                   "expected_amount": "400"})
+        self.assertEqual(r.status_code, 200)
+        api.refresh_from_db()
+        self.assertEqual((api.expected_amount, api.expected_on), (400, None))
+
+        row = {"row": "0", "r0-include": "on", "r0-date": "2026-03-01", "r0-amount": "500", "r0-kind": "lend",
+               "r0-party_name": "Priya", "r0-expect_back": "on", "r0-expect_in": "1", "r0-expect_unit": "year"}
+        self.client.post("/ramble/save/", row)
+        self.assertEqual(Transaction.objects.get(party__name="Priya").expected_on, date(2027, 3, 1))

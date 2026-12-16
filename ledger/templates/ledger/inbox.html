@@ -46,6 +46,14 @@
         </select>
         <input name="party_name" data-names value="{{ t.party.name }}" autocomplete="off" hidden disabled
                placeholder="{% translate "To whom?" %}" aria-label="{% translate "To whom?" %}" class="w-36">
+        <fieldset name="expect" class="flex w-full flex-wrap items-center gap-2 text-sm" hidden disabled>
+          <label class="flex items-center gap-2"><input type="checkbox" name="expect_back" value="1" class="w-auto"> {% translate "Expect this money back" %}</label>
+          <input type="number" name="expect_in" min="1" max="600" placeholder="{% translate "Back in" %}" aria-label="{% translate "Back in" %}" class="w-24">
+          <select name="expect_unit" aria-label="{% translate "Unit" %}" class="w-auto">
+            {% for k, label in units %}<option value="{{ k }}" {% if k == "month" %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <input type="number" name="expected_amount" min="0.01" step="0.01" placeholder="{% translate "All of it" %}" aria-label="{% translate "Amount expected" %}" class="w-28">
+        </fieldset>
         {% endif %}
         <button class="btn">{% translate "Confirm" %}</button>
       </form>
@@ -71,6 +79,7 @@
     show(f.to_account, k === "transfer");
     show(f.party_name, k !== "expense");
     f.party_name.required = k === "lend" || k === "repay_out";
+    show(f.elements.expect, k === "lend");
   }
   document.querySelectorAll('select[onchange="debitKind(this)"]').forEach(debitKind); // e.g. ATM → Cash arrives as a transfer
 </script>

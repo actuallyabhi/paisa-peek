@@ -78,4 +78,11 @@
     <string name="downloading">Downloading %1$s…</string>
     <string name="reading_screenshot">Reading the screenshot…</string>
     <string name="screenshot_unreadable">Couldn\'t open that image.</string>
+    <string name="expect_back">Expect this money back</string>
+    <string name="back_in">Back in (optional)</string>
+    <string name="amount_expected">Amount expected (blank = all)</string>
+    <string name="unit_days">Days</string>
+    <string name="unit_weeks">Weeks</string>
+    <string name="unit_months">Months</string>
+    <string name="unit_years">Years</string>
 </resources>

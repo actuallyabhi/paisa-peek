@@ -77,4 +77,11 @@
     <string name="downloading">%1$s डाउनलोड हो रहा है…</string>
     <string name="reading_screenshot">स्क्रीनशॉट पढ़ रहे हैं…</string>
     <string name="screenshot_unreadable">वह तस्वीर खुल नहीं पाई।</string>
+    <string name="expect_back">यह पैसा वापस आना है</string>
+    <string name="back_in">कितने समय में (वैकल्पिक)</string>
+    <string name="amount_expected">कितना वापस आएगा (खाली = पूरा)</string>
+    <string name="unit_days">दिन</string>
+    <string name="unit_weeks">हफ़्ते</string>
+    <string name="unit_months">महीने</string>
+    <string name="unit_years">साल</string>
 </resources>

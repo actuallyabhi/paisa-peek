@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.core.validators import RegexValidator
 from django.utils import timezone
@@ -41,12 +43,22 @@ def party_named(name: str, kind: str = "person") -> Party:
     return Party.objects.filter(name__iexact=name).first() or Party.objects.create(name=name, kind=kind)
 
 
-def review(t: Transaction, status: str, category=None, kind=None, party_name: str = "", to_account=None) -> None:
+def review(t: Transaction, status: str, category=None, kind=None, party_name: str = "", to_account=None,
+           expect: dict | None = None) -> None:
     """Inbox confirm/ignore, shared by the web Inbox and the app API. Raises ValueError with a user-facing message."""
     if status not in dict(Transaction.STATUSES):
         raise ValueError("invalid status")
     if status == "confirmed" and t.amount <= 0:
         raise ValueError(gettext("Set an amount before confirming."))
+    # Checked before anything is written, so a bad value doesn't half-apply the review.
+    expecting = None
+    if status == "confirmed" and kind == "lend" and expect and expect.get("expect_back"):
+        expecting = ExpectFields(expect)
+        if not expecting.is_valid():
+            field, errors = next(iter(expecting.errors.items()))
+            raise ValueError(f"{expecting.fields[field].label}: {errors[0]}")
+        if (expecting.cleaned_data["expected_amount"] or 0) > t.amount:
+            raise ValueError(gettext("Can't be more than the amount."))
     if category:
         t.category = Category.objects.filter(pk=category).first() or t.category
     # The inbox asks what the money was: coming in (income / repaid to me / borrowed) or going out
@@ -61,11 +73,35 @@ def review(t: Transaction, status: str, category=None, kind=None, party_name: st
             t.category = None  # the SMS's auto-category ("Food") would mislabel a loan
         if kind == "transfer":  # blank to_account = sent to someone else
             t.to_account = Account.objects.filter(pk=to_account or None).exclude(pk=t.account_id).first()
+    if expecting and t.kind == "lend":
+        set_expected(t, expecting.cleaned_data)
     t.status = status
-    t.save(update_fields=["status", "category", "kind", "party", "to_account"])
+    t.save(update_fields=["status", "category", "kind", "party", "to_account", "expected_amount", "expected_on"])
 
 
-class TxnForm(forms.ModelForm):
+class ExpectFields(forms.Form):
+    """"Expect this money back": part of the transaction forms, and what the Inboxes post."""
+
+    expect_back = forms.BooleanField(label=_("Expect this money back"), required=False)
+    expected_amount = forms.DecimalField(label=_("Amount expected"), required=False, max_digits=12, decimal_places=2,
+                                         min_value=Decimal("0.01"), widget=forms.NumberInput(attrs={"step": "0.01", "placeholder": _("All of it")}))
+    expect_in = forms.IntegerField(label=_("Back in"), required=False, min_value=1, max_value=600)
+    expect_unit = forms.ChoiceField(label=_("Unit"), required=False, choices=Recurring.UNITS, initial="month")
+    expected_on = forms.DateField(label=_("Or by date"), required=False, widget=ISO_DATE)
+
+
+def set_expected(t: Transaction, data: dict) -> None:
+    """Apply cleaned ExpectFields to t (not saved). A duration counts from t.date and wins over the date."""
+    on = None
+    if data["expect_back"]:
+        on = data["expected_on"]
+        if n := data["expect_in"]:
+            on = Recurring(next_due=t.date, every=n, unit=data["expect_unit"] or "month").following_due()
+    t.expected_amount = (data["expected_amount"] or t.amount) if data["expect_back"] else None
+    t.expected_on = on
+
+
+class TxnForm(ExpectFields, forms.ModelForm):
     party_name = forms.CharField(
         label=_("Person / company"), required=False, max_length=100,
         widget=forms.TextInput(attrs={"data-names": "", "placeholder": _("e.g. Rohan"), "autocomplete": "off"}),
@@ -87,6 +123,10 @@ class TxnForm(forms.ModelForm):
         if self.instance.pk:
             self.initial["tag_names"] = ", ".join(self.instance.tags.values_list("name", flat=True))
             self.initial["party_name"] = self.instance.party.name if self.instance.party else ""
+            if (expected := self.instance.expected_amount) is not None:
+                self.initial["expect_back"] = True
+                self.initial["expected_amount"] = None if expected == self.instance.amount else expected
+                self.initial["expected_on"] = self.instance.expected_on
         else:  # new entry: today, right now, default account
             self.initial.setdefault("date", timezone.localdate())
             if "time" in self.fields:
@@ -119,6 +159,11 @@ class TxnForm(forms.ModelForm):
                 self.add_error("to_account", _("Only for transfers."))
             elif data.get("to_account") == data.get("account"):
                 self.add_error("to_account", _("Pick a different account."))
+        if data.get("expect_back"):
+            if data.get("kind") not in ("lend", "expense") or not data.get("party_name"):
+                self.add_error("expect_back", _("Only for money lent or paid to a person or company."))
+            if (data.get("expected_amount") or 0) > (data.get("amount") or 0):
+                self.add_error("expected_amount", _("Can't be more than the amount."))
         return data
 
     def save(self, commit=True):
@@ -126,6 +171,7 @@ class TxnForm(forms.ModelForm):
         self.instance.party = party_named(name) if name else None
         # New expense with no category picked: guess it like an SMS would ("Haircut at Looks" → Personal Care).
         t = self.instance
+        set_expected(t, self.cleaned_data)
         if not t.pk and t.kind == "expense" and not t.category and (about := t.description or name):
             t.category = categorize(about, t.notes)
         obj = super().save(commit)
@@ -246,6 +292,13 @@ class RecurringForm(forms.ModelForm):
         if self.cleaned_data["amount"] <= 0:
             raise forms.ValidationError(_("Amount must be positive."))
         return self.cleaned_data["amount"]
+
+
+class ExpectedForm(forms.ModelForm):
+    class Meta:
+        model = NotifySettings
+        fields = ["expected_months"]
+        labels = {"expected_months": _("Count money expected within (months)")}
 
 
 class NotifyForm(forms.ModelForm):

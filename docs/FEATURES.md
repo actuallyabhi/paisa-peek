@@ -106,6 +106,15 @@ Four types track money between you and them:
 - Each person's page shows their full ledger with a running balance, and has a quick form to record a new entry.
 - Ramble understands phrases like *"lent 500 to Rohan"*, *"Priya paid back 2000"* and *"borrowed 1500 from Chacha ji"*.
 
+### Money you expect back
+
+On a **Lent** or **Expense** entry with a person or company, open **Expecting it back?** and tick the box. You can do this while adding it (by hand, in Ramble's review cards, or when you mark a bank SMS as **Lent** in the web or Android Inbox) or later by editing it. You can give a smaller amount than the whole, and either a duration (*3 months*) or a date.
+
+- People shows a **May come back** total, and each person's page lists what's expected with a **Received** button.
+- Accounts adds what's expected within 6 months (change it under **More → Expected money**) to your money.
+- You get a push reminder on the date, then weekly while it's overdue.
+- Repayments pay down loans automatically. A deposit or other expense clears only through **Received** (or by unticking the box).
+
 ## Notifications
 
 Enable them under **More → Notifications** on each device. These are Web Push notifications, so the phone needs the installed PWA over HTTPS.
